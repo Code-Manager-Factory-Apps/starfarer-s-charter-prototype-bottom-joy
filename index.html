@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<title>Starfarer's Charter — Fly / Land / Fleet Prototype</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23050811'/%3E%3Cpolygon points='32,8 50,52 32,42 14,52' fill='%2338bdf8'/%3E%3Cpolygon points='32,16 42,46 32,39 22,46' fill='%232dd4bf'/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<canvas id="gameCanvas"></canvas>
+
+<div class="hud">
+  <div class="hud-top">
+    <div class="stats-card">
+      <div class="sector-line">
+        <span id="hudSector">Vela Reach</span>
+        <span id="hudFleetCount" class="hud-fleet">Fleet 1/3</span>
+      </div>
+      <div class="currencies">
+        <span class="c-credits">&#9672; <span id="hudCredits">160</span> cr</span>
+        <span class="c-glory">&#9733; <span id="hudGlory">10</span> glory</span>
+      </div>
+      <div class="bar-row">
+        <span class="bar-label">HULL</span>
+        <div class="bar-track"><div id="hudHullBar" class="bar-fill bar-hull" style="width:100%"></div></div>
+        <span id="hudHullNum" class="bar-num">100</span>
+      </div>
+      <div class="bar-row">
+        <span class="bar-label">SHLD</span>
+        <div class="bar-track"><div id="hudShieldBar" class="bar-fill bar-shield" style="width:100%"></div></div>
+        <span id="hudShieldNum" class="bar-num">60</span>
+      </div>
+      <div class="speed-line">
+        <span>SPD <strong id="hudSpeed">0</strong> kt</span>
+        <span id="hudTargetInfo">Pad / WASD</span>
+      </div>
+    </div>
+
+    <div class="hud-right">
+      <div class="scanner-wrap" title="Sector Scanner">
+        <canvas id="scannerCanvas" width="96" height="96"></canvas>
+      </div>
+      <div class="top-btns">
+        <button type="button" class="btn btn-sm" id="btnFleet">Fleet</button>
+        <button type="button" class="btn btn-sm" id="btnMenu">Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="hud-mid">
+    <div class="battle-banner" id="battleBanner">
+      <span id="battleStatusText">&#9876; Skirmish: 2 Raiders</span>
+      <button type="button" class="btn btn-danger btn-sm" id="btnRetreat">Retreat</button>
+    </div>
+  </div>
+</div>
+
+<!-- Fixed Bottom Control Zone -->
+<div id="controlZone" class="control-zone" aria-label="Flight Controls">
+  <div id="joystickPad" class="joystick-pad" role="application" aria-label="Virtual Joystick">
+    <div id="joystickRing" class="joystick-ring">
+      <div id="joystickNub" class="joystick-nub"></div>
+    </div>
+  </div>
+
+  <div id="controlActions" class="control-actions">
+    <button type="button" class="ctrl-btn ctrl-boost" id="btnBoost" aria-label="Boost">BOOST</button>
+    <button type="button" class="ctrl-btn ctrl-land" id="btnLand" disabled aria-label="Land on Planet">
+      <span id="btnLandLabel">LAND</span>
+    </button>
+    <button type="button" class="ctrl-btn ctrl-fire" id="btnFire" aria-label="Fire Weapons">FIRE</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- Intro / How to Play Overlay -->
+<div class="overlay" id="overlayIntro">
+  <div class="panel">
+    <div class="panel-header">
+      <div>
+        <div class="panel-sub">Starfarer's Charter</div>
+        <h2 class="panel-title" id="introTitle">Flight &amp; Charter Briefing</h2>
+      </div>
+      <button type="button" class="btn btn-sm" id="btnCloseIntro">Close</button>
+    </div>
+    <p class="prose" id="introProse">
+      Welcome aboard the independent cutter <em>Kestrel-7</em>. Use the bottom-left flight stick (or WASD / arrow keys) to steer and thrust across Vela Reach, and use the bottom-right buttons to <strong>FIRE</strong>, <strong>LAND</strong> near charted worlds, or <strong>BOOST</strong> your engines.
+    </p>
+    <button type="button" class="btn btn-primary btn-full" id="btnStartFlight">Launch Into Vela Reach</button>
+  </div>
+</div>
+
+<!-- Planet Overlay (Multi-Card Sequence + Services) -->
+<div class="overlay" id="overlayPlanet">
+  <div class="panel">
+    <div class="panel-header">
+      <div>
+        <div class="panel-sub" id="planetType">Orbital Port</div>
+        <h2 class="panel-title" id="planetName">Planet</h2>
+        <div class="planet-progress" id="planetProgress">Card 1 of 5</div>
+      </div>
+      <button type="button" class="btn btn-sm" id="btnUndock">Undock</button>
+    </div>
+
+    <div class="seg-toggle" id="planetTabs">
+      <button type="button" class="seg-btn active" id="tabStory">Port Events</button>
+      <button type="button" class="seg-btn" id="tabServices">Services</button>
+    </div>
+
+    <div id="planetStoryView">
+      <h3 class="card-title" id="cardTitle">Docking Approach</h3>
+      <p class="prose" id="cardProse"></p>
+      <div id="cardChoices" class="stack"></div>
+      <div id="cardResult" class="reply-box" style="display:none">
+        <p class="reply-text" id="cardResultText"></p>
+        <div class="delta-list" id="cardResultDeltas"></div>
+        <button type="button" class="btn btn-primary btn-full" id="btnCardContinue">Continue</button>
+      </div>
+    </div>
+
+    <div id="planetServicesView" style="display:none">
+      <div class="card revisit-note" id="planetRevisitNote" style="display:none"></div>
+      <div id="planetServicesList" class="stack"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Space Event Overlay -->
+<div class="overlay" id="overlayEvent">
+  <div class="panel">
+    <div class="panel-header">
+      <div>
+        <div class="panel-sub" id="eventType">Deep Space Signal</div>
+        <h2 class="panel-title" id="eventTitle">Uncharted Contact</h2>
+      </div>
+    </div>
+    <p class="prose" id="eventProse"></p>
+    <div id="eventChoices" class="stack"></div>
+    <div id="eventResult" class="reply-box" style="display:none">
+      <p class="reply-text" id="eventResultText"></p>
+      <div class="delta-list" id="eventResultDeltas"></div>
+      <button type="button" class="btn btn-primary btn-full" id="btnEventContinue">Continue</button>
+    </div>
+  </div>
+</div>
+
+<!-- Fleet Overlay -->
+<div class="overlay" id="overlayFleet">
+  <div class="panel">
+    <div class="panel-header">
+      <div>
+        <div class="panel-sub">Escort Command</div>
+        <h2 class="panel-title" id="fleetHeaderTitle">Fleet 1/3</h2>
+      </div>
+      <button type="button" class="btn btn-sm" id="btnCloseFleet">Done</button>
+    </div>
+    <div class="section-label">Escort Formation</div>
+    <div class="seg-toggle">
+      <button type="button" class="seg-btn" id="btnFormLine">Line Astern</button>
+      <button type="button" class="seg-btn" id="btnFormWedge">V-Wedge</button>
+    </div>
+    <div id="fleetList" class="stack"></div>
+  </div>
+</div>
+
+<!-- Captain's Log Overlay -->
+<div class="overlay" id="overlayLog">
+  <div class="panel">
+    <div class="panel-header">
+      <div>
+        <div class="panel-sub">Charter Record</div>
+        <h2 class="panel-title">Captain's Log</h2>
+      </div>
+      <button type="button" class="btn btn-sm" id="btnCloseLog">Close</button>
+    </div>
+    <div class="flags-bar" id="logFlagsBar"></div>
+    <div id="logEntriesList" class="stack"></div>
+  </div>
+</div>
+
+<!-- Battle Result Overlay -->
+<div class="overlay" id="overlayResult">
+  <div class="panel">
+    <div class="panel-header">
+      <div>
+        <div class="panel-sub">Engagement Cleared</div>
+        <h2 class="panel-title" id="resultTitle">Skirmish Victory</h2>
+      </div>
+    </div>
+    <p class="prose" id="resultProse"></p>
+    <button type="button" class="btn btn-primary btn-full" id="btnResultContinue">Continue</button>
+  </div>
+</div>
+
+<!-- Menu Overlay -->
+<div class="overlay" id="overlayMenu">
+  <div class="panel">
+    <div class="panel-header">
+      <div>
+        <div class="panel-sub">System &amp; Charter</div>
+        <h2 class="panel-title">Ship Menu</h2>
+      </div>
+      <button type="button" class="btn btn-sm" id="btnResumeMenu">Resume</button>
+    </div>
+    <div class="stack">
+      <button type="button" class="btn btn-primary" id="btnMenuResume">Resume Flight</button>
+      <button type="button" class="btn btn-amber" id="btnMenuBattle">Launch Battle Skirmish</button>
+      <button type="button" class="btn" id="btnMenuLog">Captain's Log</button>
+      <button type="button" class="btn" id="btnMenuSound">Sound: ON</button>
+      <button type="button" class="btn" id="btnMenuHowTo">How to Play</button>
+      <button type="button" class="btn btn-danger" id="btnMenuNewGame">New Game</button>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
